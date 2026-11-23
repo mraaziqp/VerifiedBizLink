@@ -1,9 +1,11 @@
 import { cn } from '@/lib/utils';
+import type { ARPCapability } from '@/lib/arp/types';
+import { CAPABILITY_ORIGIN_REGISTRY } from '@/lib/arp/provenance';
 
 /**
- * POS and Build Studio are ARP Cloud Solutions products that VerifiedBizLink
- * offers its members. Every screen and receipt of those products carries
- * this mark. Plain text is used where a mark can't go (receipts, WhatsApp).
+ * Shared Business Capabilities and Build Studio are powered by ARP Cloud Solutions.
+ * Attribution marks credit both ARP Cloud Solutions and the originating engine
+ * from across the ecosystem (ShareHub, Hustle Studio, VerifiedBizLink, Spark & Spanner).
  */
 export const ARP_NAME = 'ARP Cloud Solutions';
 export const ARP_URL = 'https://arpcloudsolutions.co.za';
@@ -13,12 +15,16 @@ export function PoweredByArp({
   className,
   tone = 'light',
   size = 'sm',
+  capability,
 }: {
   className?: string;
   /** light: on white/grey backgrounds. dark: on dark headers. */
   tone?: 'light' | 'dark';
   size?: 'xs' | 'sm';
+  capability?: ARPCapability;
 }) {
+  const originInfo = capability ? CAPABILITY_ORIGIN_REGISTRY[capability] : null;
+
   return (
     <a
       href={ARP_URL}
@@ -32,7 +38,7 @@ export function PoweredByArp({
           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
         className,
       )}
-      title={`${ARP_NAME} — the company behind this tool`}
+      title={originInfo ? originInfo.badgeText : `${ARP_NAME} — the company behind this tool`}
     >
       <span
         aria-hidden
@@ -44,7 +50,16 @@ export function PoweredByArp({
       >
         ARP
       </span>
-      Powered by <span className="font-black">{ARP_NAME}</span>
+      <span>
+        Powered by <span className="font-black">{ARP_NAME}</span>
+      </span>
+      {originInfo && (
+        <span className="opacity-75 font-normal">
+          • {originInfo.engine}
+        </span>
+      )}
     </a>
   );
 }
+
+export { ARPPoweredBy } from './arp-powered-by';
