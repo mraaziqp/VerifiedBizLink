@@ -37,9 +37,10 @@ export async function GET(request: NextRequest) {
 
     const bookings = await listBookings(caller.businessId, { status, startDate, endDate });
     return NextResponse.json(withAttribution('bookings', { bookings }));
-  } catch (err: any) {
-    const status = err.status || 500;
-    return NextResponse.json({ error: err.message }, { status });
+  } catch (err: unknown) {
+    const errorObj = err as { status?: number; message?: string };
+    const status = errorObj.status || 500;
+    return NextResponse.json({ error: errorObj.message || 'Internal server error' }, { status });
   }
 }
 
@@ -73,11 +74,12 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(getAttributedBooking(booking), { status: 201 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof ARPBookingConflictError) {
       return NextResponse.json({ error: err.message, code: 'SLOT_UNAVAILABLE' }, { status: 409 });
     }
-    const status = err.status || 500;
-    return NextResponse.json({ error: err.message }, { status });
+    const errorObj = err as { status?: number; message?: string };
+    const status = errorObj.status || 500;
+    return NextResponse.json({ error: errorObj.message || 'Internal server error' }, { status });
   }
 }

@@ -86,30 +86,30 @@ export function calculateQuoteFinancials(
   return { lineItems, subtotalCents, vatRatePercent, vatAmountCents, totalCents, milestones };
 }
 
-function parseQuoteRow(row: Record<string, any>): Quote {
+function parseQuoteRow(row: Record<string, unknown>): Quote {
   return {
     id: String(row.id),
     businessId: String(row.business_id),
     originAppId: row.origin_app_id as ARPAppId,
     leadId: row.lead_id ? String(row.lead_id) : undefined,
     quoteNumber: String(row.quote_number),
-    client: typeof row.client === 'string' ? JSON.parse(row.client) : row.client,
-    branding: row.branding ? (typeof row.branding === 'string' ? JSON.parse(row.branding) : row.branding) : undefined,
-    lineItems: typeof row.line_items === 'string' ? JSON.parse(row.line_items) : row.line_items,
+    client: typeof row.client === 'string' ? JSON.parse(row.client) : (row.client as Quote['client']),
+    branding: row.branding ? (typeof row.branding === 'string' ? JSON.parse(row.branding) : (row.branding as Quote['branding'])) : undefined,
+    lineItems: typeof row.line_items === 'string' ? JSON.parse(row.line_items) : (row.line_items as Quote['lineItems']),
     subtotalCents: Number(row.subtotal_cents),
     vatRatePercent: Number(row.vat_rate_percent),
     vatAmountCents: Number(row.vat_amount_cents),
     totalCents: Number(row.total_cents),
     currency: String(row.currency || 'ZAR'),
-    milestones: typeof row.milestones === 'string' ? JSON.parse(row.milestones) : (row.milestones || []),
+    milestones: typeof row.milestones === 'string' ? JSON.parse(row.milestones) : ((row.milestones as Quote['milestones']) || []),
     notes: row.notes ? String(row.notes) : undefined,
     terms: row.terms ? String(row.terms) : undefined,
     status: row.status as QuoteStatus,
-    validUntil: new Date(row.valid_until).toISOString(),
-    acceptedAt: row.accepted_at ? new Date(row.accepted_at).toISOString() : undefined,
+    validUntil: new Date(row.valid_until as string | number | Date).toISOString(),
+    acceptedAt: row.accepted_at ? new Date(row.accepted_at as string | number | Date).toISOString() : undefined,
     convertedToBookingId: row.converted_to_booking_id ? String(row.converted_to_booking_id) : undefined,
-    createdAt: new Date(row.created_at).toISOString(),
-    updatedAt: new Date(row.updated_at).toISOString(),
+    createdAt: new Date(row.created_at as string | number | Date).toISOString(),
+    updatedAt: new Date(row.updated_at as string | number | Date).toISOString(),
   };
 }
 
@@ -169,7 +169,7 @@ export async function listQuotes(
   await ensureQuotesTable();
 
   const limit = options.limit || 50;
-  let rows: Record<string, any>[];
+  let rows: Record<string, unknown>[];
 
   if (options.status) {
     rows = await db`

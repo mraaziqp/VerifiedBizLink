@@ -19,9 +19,10 @@ export async function GET(
     }
 
     return NextResponse.json(getAttributedQuote(quote));
-  } catch (err: any) {
-    const status = err.status || 500;
-    return NextResponse.json({ error: err.message }, { status });
+  } catch (err: unknown) {
+    const errorObj = err as { status?: number; message?: string };
+    const status = errorObj.status || 500;
+    return NextResponse.json({ error: errorObj.message || 'Internal server error' }, { status });
   }
 }
 
@@ -54,8 +55,9 @@ export async function PATCH(
 
     const updated = await updateQuoteStatus(caller.businessId, id, body.status);
     return NextResponse.json(getAttributedQuote(updated));
-  } catch (err: any) {
-    const status = err.status || 500;
-    return NextResponse.json({ error: err.message }, { status });
+  } catch (err: unknown) {
+    const errorObj = err as { status?: number; message?: string };
+    const status = errorObj.status || 500;
+    return NextResponse.json({ error: errorObj.message || 'Internal server error' }, { status });
   }
 }

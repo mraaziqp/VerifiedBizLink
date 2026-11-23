@@ -9,6 +9,10 @@ import {
   CheckCircle2,
   Filter,
   RefreshCw,
+  Plus,
+  X,
+  Trash2,
+  ShieldCheck,
 } from 'lucide-react';
 import { ARPPoweredBy } from './arp-powered-by';
 import type { Lead, Quote, Booking, EcosystemDashboardOverview } from '@/lib/arp/types';
@@ -21,8 +25,49 @@ export function ARPEcosystemDashboard() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [currentBusinessId, setCurrentBusinessId] = useState<string>('');
   const [handoverPinInput, setHandoverPinInput] = useState<{ [id: string]: string }>({});
   const [handoverMsg, setHandoverMsg] = useState<{ [id: string]: string }>({});
+
+  // Modal States
+  const [showLeadModal, setShowLeadModal] = useState(false);
+  const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [showBookingModal, setShowBookingModal] = useState(false);
+
+  // New Lead Form State
+  const [leadForm, setLeadForm] = useState({
+    customerName: '',
+    customerEmail: '',
+    customerPhone: '',
+    serviceType: '',
+    description: '',
+    estimatedValueRands: '1500',
+  });
+
+  // New Quote Form State
+  const [quoteForm, setQuoteForm] = useState({
+    clientName: '',
+    clientEmail: '',
+    clientPhone: '',
+    clientAddress: '',
+    lineItems: [{ description: 'Standard Service Retainer', quantity: 1, unitPriceRands: '1200' }],
+    vatRatePercent: 15,
+  });
+
+  // New Booking Form State
+  const [bookingForm, setBookingForm] = useState({
+    serviceName: '',
+    customerName: '',
+    customerEmail: '',
+    customerPhone: '',
+    startDate: '',
+    endDate: '',
+    totalAmountRands: '1500',
+    depositAmountRands: '750',
+  });
+
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -34,6 +79,7 @@ export function ARPEcosystemDashboard() {
         fetch('/api/arp/bookings').then((r) => r.json()),
       ]);
 
+      if (dashRes.businessId) setCurrentBusinessId(dashRes.businessId);
       if (dashRes.overview) setOverview(dashRes.overview);
       if (leadsRes.leads) setLeads(leadsRes.leads);
       if (quotesRes.quotes) setQuotes(quotesRes.quotes);
@@ -66,8 +112,116 @@ export function ARPEcosystemDashboard() {
         setHandoverMsg((prev) => ({ ...prev, [bookingId]: 'Verified successfully!' }));
         fetchData();
       }
-    } catch (err: any) {
-      setHandoverMsg((prev) => ({ ...prev, [bookingId]: err.message }));
+    } catch (err: unknown) {
+      setHandoverMsg((prev) => ({ ...prev, [bookingId]: (err as Error).message || 'Verification error' }));
+    }
+  };
+
+  const submitCreateLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setActionError(null);
+    try {
+      const res = await fetch('/api/arp/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          businessId: currentBusinessId || undefined,
+          customerName: leadForm.customerName,
+          customerEmail: leadForm.customerEmail,
+          customerPhone: leadForm.customerPhone,
+          serviceType: leadForm.serviceType,
+          description: leadForm.description,
+          estimatedValueCents: Math.round(Number(leadForm.estimatedValueRands || 0) * 100),
+          source: 'ecosystem_dashboard',
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create lead');
+
+      setShowLeadModal(false);
+      setActionSuccess(`Lead created for ${leadForm.customerName}`);
+      setLeadForm({
+        customerName: '',
+        customerEmail: '',
+        customerPhone: '',
+        serviceType: '',
+        description: '',
+        estimatedValueRands: '1500',
+      });
+      fetchData();
+    } catch (err: unknown) {
+      setActionError((err as Error).message || 'Failed to create lead');
+    }
+  };
+
+  const submitCreateQuote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setActionError(null);
+    try {
+      const lineItems = quoteForm.lineItems.map((item) => ({
+        description: item.description,
+        quantity: Number(item.quantity) || 1,
+        unitPriceCents: Math.round(Number(item.unitPriceRands || 0) * 100),
+      }));
+
+      const res = await fetch('/api/arp/quotes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client: {
+            name: quoteForm.clientName,
+            email: quoteForm.clientEmail,
+            phone: quoteForm.clientPhone,
+            address: quoteForm.clientAddress,
+          },
+          lineItems,
+          vatRatePercent: quoteForm.vatRatePercent,
+          milestones: [{ label: '100% On Delivery', percent: 100 }],
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create quote');
+
+      setShowQuoteModal(false);
+      setActionSuccess(`Quote ${data.quoteNumber} created successfully!`);
+      fetchData();
+    } catch (err: unknown) {
+      setActionError((err as Error).message || 'Failed to create lead');
+    }
+  };
+
+  const submitCreateBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setActionError(null);
+    try {
+      const start = new Date(bookingForm.startDate).toISOString();
+      const end = new Date(bookingForm.endDate).toISOString();
+
+      const res = await fetch('/api/arp/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          serviceName: bookingForm.serviceName,
+          customerName: bookingForm.customerName,
+          customerEmail: bookingForm.customerEmail,
+          customerPhone: bookingForm.customerPhone,
+          startDate: start,
+          endDate: end,
+          totalAmountCents: Math.round(Number(bookingForm.totalAmountRands || 0) * 100),
+          depositAmountCents: Math.round(Number(bookingForm.depositAmountRands || 0) * 100),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create booking');
+
+      setShowBookingModal(false);
+      setActionSuccess(`Booking scheduled! Handover PIN generated: ${data.verificationCode}`);
+      fetchData();
+    } catch (err: unknown) {
+      setActionError((err as Error).message || 'Failed to create lead');
     }
   };
 
@@ -89,6 +243,27 @@ export function ARPEcosystemDashboard() {
 
   return (
     <div className="space-y-6">
+      {/* Notifications */}
+      {actionSuccess && (
+        <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" /> {actionSuccess}
+          </span>
+          <button onClick={() => setActionSuccess(null)} className="text-emerald-500 hover:text-emerald-700">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-300 flex items-center justify-between">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="text-rose-500 hover:text-rose-700">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Header with App Status and Provenance Attribution */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
         <div>
@@ -98,11 +273,11 @@ export function ARPEcosystemDashboard() {
             </h1>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Connected
+              Live & Synced
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Unified Leads, Quotations, and Appointments across your connected business ecosystem.
+            Real PostgreSQL & Firestore capabilities connected across your verified business ecosystem.
           </p>
         </div>
 
@@ -119,6 +294,28 @@ export function ARPEcosystemDashboard() {
         </div>
       </div>
 
+      {/* Quick Action Command Strip */}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          onClick={() => setShowLeadModal(true)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition"
+        >
+          <Plus className="w-3.5 h-3.5" /> New Lead
+        </button>
+        <button
+          onClick={() => setShowQuoteModal(true)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition"
+        >
+          <Plus className="w-3.5 h-3.5" /> Create Quotation (15% VAT)
+        </button>
+        <button
+          onClick={() => setShowBookingModal(true)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition"
+        >
+          <Plus className="w-3.5 h-3.5" /> Book Appointment (ShareHub PIN)
+        </button>
+      </div>
+
       {/* KPI Telemetry Strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
@@ -127,7 +324,7 @@ export function ARPEcosystemDashboard() {
             <Users className="w-4 h-4 text-indigo-500" />
           </div>
           <div className="text-2xl font-bold font-mono text-slate-900 dark:text-white mt-2">
-            {overview?.totalLeads ?? 0}
+            {overview?.totalLeads ?? leads.length}
           </div>
           <div className="text-[11px] text-indigo-600 dark:text-indigo-400 mt-1 font-medium">
             {overview?.newLeads ?? 0} new • {overview?.leadsAwaitingFollowUp ?? 0} follow-ups
@@ -140,7 +337,7 @@ export function ARPEcosystemDashboard() {
             <FileText className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="text-2xl font-bold font-mono text-slate-900 dark:text-white mt-2">
-            {formatZar(overview?.totalQuotedValueCents ?? 0)}
+            {formatZar(overview?.totalQuotedValueCents ?? quotes.reduce((acc, q) => acc + q.totalCents, 0))}
           </div>
           <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-medium">
             {overview?.acceptedQuotes ?? 0} accepted • {overview?.quotesAwaitingAcceptance ?? 0} pending
@@ -153,7 +350,7 @@ export function ARPEcosystemDashboard() {
             <Calendar className="w-4 h-4 text-amber-500" />
           </div>
           <div className="text-2xl font-bold font-mono text-slate-900 dark:text-white mt-2">
-            {overview?.upcomingBookings ?? 0}
+            {overview?.upcomingBookings ?? bookings.length}
           </div>
           <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 font-medium">
             {overview?.pendingHandoverCount ?? 0} awaiting PIN handover
@@ -474,6 +671,391 @@ export function ARPEcosystemDashboard() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 1: Create Lead */}
+      {showLeadModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Record New Lead</h3>
+                <p className="text-xs text-slate-500">Powered by Hustle Studio CRM Engine</p>
+              </div>
+              <button onClick={() => setShowLeadModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={submitCreateLead} className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Customer Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={leadForm.customerName}
+                  onChange={(e) => setLeadForm({ ...leadForm, customerName: e.target.value })}
+                  placeholder="e.g. Sipho Sithole"
+                  className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Customer Email *</label>
+                <input
+                  type="email"
+                  required
+                  value={leadForm.customerEmail}
+                  onChange={(e) => setLeadForm({ ...leadForm, customerEmail: e.target.value })}
+                  placeholder="sipho@example.co.za"
+                  className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Customer Phone</label>
+                <input
+                  type="tel"
+                  value={leadForm.customerPhone}
+                  onChange={(e) => setLeadForm({ ...leadForm, customerPhone: e.target.value })}
+                  placeholder="+27 82 123 4567"
+                  className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Service Category</label>
+                  <input
+                    type="text"
+                    value={leadForm.serviceType}
+                    onChange={(e) => setLeadForm({ ...leadForm, serviceType: e.target.value })}
+                    placeholder="e.g. Consulting"
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Est. Value (Rands)</label>
+                  <input
+                    type="number"
+                    value={leadForm.estimatedValueRands}
+                    onChange={(e) => setLeadForm({ ...leadForm, estimatedValueRands: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Project / Enquiry Details</label>
+                <textarea
+                  rows={2}
+                  value={leadForm.description}
+                  onChange={(e) => setLeadForm({ ...leadForm, description: e.target.value })}
+                  placeholder="Requirements, urgency, timeline..."
+                  className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLeadModal(false)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition"
+                >
+                  Save Lead
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: Create Quote */}
+      {showQuoteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Create Quotation (15% VAT)</h3>
+                <p className="text-xs text-slate-500">Powered by Hustle Studio Invoicing & PDF Engine</p>
+              </div>
+              <button onClick={() => setShowQuoteModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={submitCreateQuote} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Client Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={quoteForm.clientName}
+                    onChange={(e) => setQuoteForm({ ...quoteForm, clientName: e.target.value })}
+                    placeholder="Acme Corp"
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Client Email *</label>
+                  <input
+                    type="email"
+                    required
+                    value={quoteForm.clientEmail}
+                    onChange={(e) => setQuoteForm({ ...quoteForm, clientEmail: e.target.value })}
+                    placeholder="finance@acme.co.za"
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200">Line Items</label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQuoteForm({
+                        ...quoteForm,
+                        lineItems: [...quoteForm.lineItems, { description: '', quantity: 1, unitPriceRands: '0' }],
+                      })
+                    }
+                    className="text-xs text-emerald-600 hover:text-emerald-700 font-medium"
+                  >
+                    + Add Item
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  {quoteForm.lineItems.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Description"
+                        value={item.description}
+                        onChange={(e) => {
+                          const updated = [...quoteForm.lineItems];
+                          updated[idx].description = e.target.value;
+                          setQuoteForm({ ...quoteForm, lineItems: updated });
+                        }}
+                        className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="Qty"
+                        value={item.quantity}
+                        onChange={(e) => {
+                          const updated = [...quoteForm.lineItems];
+                          updated[idx].quantity = Number(e.target.value) || 1;
+                          setQuoteForm({ ...quoteForm, lineItems: updated });
+                        }}
+                        className="w-16 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Price (R)"
+                        value={item.unitPriceRands}
+                        onChange={(e) => {
+                          const updated = [...quoteForm.lineItems];
+                          updated[idx].unitPriceRands = e.target.value;
+                          setQuoteForm({ ...quoteForm, lineItems: updated });
+                        }}
+                        className="w-24 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none"
+                      />
+                      {quoteForm.lineItems.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = quoteForm.lineItems.filter((_, i) => i !== idx);
+                            setQuoteForm({ ...quoteForm, lineItems: updated });
+                          }}
+                          className="text-slate-400 hover:text-rose-500 p-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* VAT & Total Summary */}
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-xs space-y-1 font-mono">
+                {(() => {
+                  const subtotal = quoteForm.lineItems.reduce(
+                    (acc, item) => acc + (Number(item.quantity) || 1) * (Number(item.unitPriceRands) || 0),
+                    0
+                  );
+                  const vat = subtotal * (quoteForm.vatRatePercent / 100);
+                  const total = subtotal + vat;
+                  return (
+                    <>
+                      <div className="flex justify-between text-slate-500">
+                        <span>Subtotal:</span>
+                        <span>R {subtotal.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-500">
+                        <span>SARS VAT (15%):</span>
+                        <span>R {vat.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between font-bold text-slate-900 dark:text-white pt-1 border-t border-slate-200 dark:border-slate-700">
+                        <span>Grand Total:</span>
+                        <span className="text-emerald-600 dark:text-emerald-400">R {total.toFixed(2)}</span>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowQuoteModal(false)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition"
+                >
+                  Issue Quote
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: Create Booking */}
+      {showBookingModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Book Appointment</h3>
+                <p className="text-xs text-slate-500">Powered by ShareHub Handover PIN Security</p>
+              </div>
+              <button onClick={() => setShowBookingModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={submitCreateBooking} className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Service Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={bookingForm.serviceName}
+                  onChange={(e) => setBookingForm({ ...bookingForm, serviceName: e.target.value })}
+                  placeholder="e.g. On-Site Diagnostic & Till Setup"
+                  className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Customer Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={bookingForm.customerName}
+                    onChange={(e) => setBookingForm({ ...bookingForm, customerName: e.target.value })}
+                    placeholder="Jane Doe"
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Customer Email *</label>
+                  <input
+                    type="email"
+                    required
+                    value={bookingForm.customerEmail}
+                    onChange={(e) => setBookingForm({ ...bookingForm, customerEmail: e.target.value })}
+                    placeholder="jane@example.co.za"
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Start Time *</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={bookingForm.startDate}
+                    onChange={(e) => setBookingForm({ ...bookingForm, startDate: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">End Time *</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={bookingForm.endDate}
+                    onChange={(e) => setBookingForm({ ...bookingForm, endDate: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Total (Rands)</label>
+                  <input
+                    type="number"
+                    value={bookingForm.totalAmountRands}
+                    onChange={(e) => setBookingForm({ ...bookingForm, totalAmountRands: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Deposit (Rands)</label>
+                  <input
+                    type="number"
+                    value={bookingForm.depositAmountRands}
+                    onChange={(e) => setBookingForm({ ...bookingForm, depositAmountRands: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 shrink-0 text-amber-600" />
+                <span>Double-booking prevention is enforced. An 8-character verification PIN will be generated automatically.</span>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBookingModal(false)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition"
+                >
+                  Confirm & Generate PIN
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

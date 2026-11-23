@@ -53,7 +53,7 @@ export async function ensureLeadsTable(): Promise<void> {
   leadsTableEnsured = true;
 }
 
-function parseLeadRow(row: Record<string, any>, notes: LeadNote[] = []): Lead {
+function parseLeadRow(row: Record<string, unknown>, notes: LeadNote[] = []): Lead {
   return {
     id: String(row.id),
     businessId: String(row.business_id),
@@ -69,9 +69,9 @@ function parseLeadRow(row: Record<string, any>, notes: LeadNote[] = []): Lead {
     status: row.status as LeadStatus,
     assignedStaffId: row.assigned_staff_id ? String(row.assigned_staff_id) : undefined,
     notes,
-    customFields: typeof row.custom_fields === 'string' ? JSON.parse(row.custom_fields) : (row.custom_fields || {}),
-    createdAt: new Date(row.created_at).toISOString(),
-    updatedAt: new Date(row.updated_at).toISOString(),
+    customFields: typeof row.custom_fields === 'string' ? JSON.parse(row.custom_fields) : ((row.custom_fields as Record<string, unknown>) || {}),
+    createdAt: new Date(row.created_at as string | number | Date).toISOString(),
+    updatedAt: new Date(row.updated_at as string | number | Date).toISOString(),
   };
 }
 
@@ -112,7 +112,7 @@ export async function listLeads(
   await ensureLeadsTable();
 
   const limit = options.limit || 50;
-  let rows: Record<string, any>[];
+  let rows: Record<string, unknown>[];
 
   if (options.status && options.originAppId) {
     rows = await db`

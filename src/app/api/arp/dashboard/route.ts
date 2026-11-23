@@ -16,8 +16,9 @@ export async function GET(request: NextRequest) {
         overview,
       })
     );
-  } catch (err: any) {
-    const status = err.status || 500;
-    return NextResponse.json({ error: err.message }, { status });
+  } catch (err: unknown) {
+    const errorObj = err as { status?: number; message?: string };
+    const status = errorObj.status || 500;
+    return NextResponse.json({ error: errorObj.message || 'Internal server error' }, { status });
   }
 }

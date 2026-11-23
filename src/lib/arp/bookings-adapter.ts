@@ -8,7 +8,7 @@
 
 import { randomBytes, randomUUID } from 'crypto';
 import db from '@/lib/db';
-import type { Booking, BookingStatus, ConditionLog, CreateBookingInput, ARPAppId } from './types';
+import type { Booking, BookingStatus, DisputeStatus, ConditionLog, CreateBookingInput, ARPAppId } from './types';
 import { recordARPEvent } from './events';
 import { withAttribution } from './provenance';
 
@@ -70,7 +70,7 @@ export function generateHandoverPin(): string {
   return randomBytes(4).toString('hex').toUpperCase();
 }
 
-function parseBookingRow(row: Record<string, any>): Booking {
+function parseBookingRow(row: Record<string, unknown>): Booking {
   return {
     id: String(row.id),
     businessId: String(row.business_id),
@@ -81,20 +81,20 @@ function parseBookingRow(row: Record<string, any>): Booking {
     customerName: String(row.customer_name),
     customerEmail: String(row.customer_email),
     customerPhone: row.customer_phone ? String(row.customer_phone) : undefined,
-    startDate: new Date(row.start_date).toISOString(),
-    endDate: new Date(row.end_date).toISOString(),
+    startDate: new Date(row.start_date as string | number | Date).toISOString(),
+    endDate: new Date(row.end_date as string | number | Date).toISOString(),
     status: row.status as BookingStatus,
-    disputeStatus: row.dispute_status || 'none',
+    disputeStatus: (row.dispute_status as DisputeStatus) || 'none',
     verificationCode: String(row.verification_code),
-    handoverVerifiedAt: row.handover_verified_at ? new Date(row.handover_verified_at).toISOString() : undefined,
+    handoverVerifiedAt: row.handover_verified_at ? new Date(row.handover_verified_at as string | number | Date).toISOString() : undefined,
     handoverNotes: row.handover_notes ? String(row.handover_notes) : undefined,
     totalAmountCents: Number(row.total_amount_cents || 0),
     depositAmountCents: Number(row.deposit_amount_cents || 0),
     currency: String(row.currency || 'ZAR'),
-    conditionLogs: typeof row.condition_logs === 'string' ? JSON.parse(row.condition_logs) : (row.condition_logs || []),
+    conditionLogs: typeof row.condition_logs === 'string' ? JSON.parse(row.condition_logs) : ((row.condition_logs as ConditionLog[]) || []),
     notes: row.notes ? String(row.notes) : undefined,
-    createdAt: new Date(row.created_at).toISOString(),
-    updatedAt: new Date(row.updated_at).toISOString(),
+    createdAt: new Date(row.created_at as string | number | Date).toISOString(),
+    updatedAt: new Date(row.updated_at as string | number | Date).toISOString(),
   };
 }
 
@@ -110,7 +110,7 @@ export async function checkSlotAvailability(
 ): Promise<boolean> {
   await ensureBookingsTable();
 
-  let rows: Record<string, any>[];
+  let rows: Record<string, unknown>[];
 
   if (resourceId) {
     rows = await db`
@@ -201,7 +201,7 @@ export async function listBookings(
   await ensureBookingsTable();
 
   const limit = options.limit || 50;
-  let rows: Record<string, any>[];
+  let rows: Record<string, unknown>[];
 
   if (options.status) {
     rows = await db`

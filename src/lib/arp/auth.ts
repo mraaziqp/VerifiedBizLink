@@ -87,7 +87,7 @@ export async function resolveARPCaller(
   const isPlatformAdmin = isStaffRole(session.role);
 
   // If a specific business is requested, verify ownership or membership
-  let resolvedBusinessId = headerBusinessId || (session as any).businessId || '';
+  let resolvedBusinessId = headerBusinessId || (session as { businessId?: string }).businessId || '';
 
   if (!resolvedBusinessId) {
     const [userBiz] = await db`

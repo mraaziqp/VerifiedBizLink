@@ -19,9 +19,10 @@ export async function GET(
     }
 
     return NextResponse.json(getAttributedLead(lead));
-  } catch (err: any) {
-    const status = err.status || 500;
-    return NextResponse.json({ error: err.message }, { status });
+  } catch (err: unknown) {
+    const errorObj = err as { status?: number; message?: string };
+    const status = errorObj.status || 500;
+    return NextResponse.json({ error: errorObj.message || 'Internal server error' }, { status });
   }
 }
 
@@ -58,8 +59,9 @@ export async function PATCH(
     }
 
     return NextResponse.json({ error: 'No valid action provided.' }, { status: 400 });
-  } catch (err: any) {
-    const status = err.status || 500;
-    return NextResponse.json({ error: err.message }, { status });
+  } catch (err: unknown) {
+    const errorObj = err as { status?: number; message?: string };
+    const status = errorObj.status || 500;
+    return NextResponse.json({ error: errorObj.message || 'Internal server error' }, { status });
   }
 }

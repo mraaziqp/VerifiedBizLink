@@ -29,11 +29,12 @@ export async function POST(
         ...result.booking,
       })
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof ARPInvalidPinError) {
       return NextResponse.json({ error: err.message, code: 'INVALID_HANDOVER_PIN' }, { status: 403 });
     }
-    const status = err.status || 500;
-    return NextResponse.json({ error: err.message }, { status });
+    const errorObj = err as { status?: number; message?: string };
+    const status = errorObj.status || 500;
+    return NextResponse.json({ error: errorObj.message || 'Internal server error' }, { status });
   }
 }

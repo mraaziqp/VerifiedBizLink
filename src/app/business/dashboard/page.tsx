@@ -10,7 +10,7 @@ import {
   Zap, Award, Globe, MessageSquare, ArrowRight, CheckCircle2,
   AlertTriangle, Activity, Clock, Star, Sparkles, Target,
   Lightbulb, CheckSquare, Flame, Radio,
-  BarChart, Bell, Home, Shield, ShoppingBag, CreditCard
+  BarChart, Bell, Home, Shield, ShoppingBag, CreditCard, Layers
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -66,6 +66,14 @@ const QUICK_ACTIONS = [
     description: 'Digital till & Tap to Pay',
     iconBg: 'bg-emerald-500/10 border border-emerald-500/20',
     textColor: 'text-emerald-400'
+  },
+  {
+    href: '/business/ecosystem',
+    icon: Layers,
+    title: 'ARP Shared Hub',
+    description: 'Leads, 15% VAT Quotes & Bookings',
+    iconBg: 'bg-indigo-500/10 border border-indigo-500/20',
+    textColor: 'text-indigo-400'
   },
   {
     href: '/business/posts',
@@ -795,6 +803,21 @@ export default function BusinessDashboard() {
                       </div>
                       <h3 className="font-semibold text-gray-900 mb-2">Build Studio</h3>
                       <p className="text-gray-500 text-sm">Your website or app, at member prices</p>
+                    </CardContent>
+                  </Card>
+                </Link>
+
+                <Link href="/business/ecosystem">
+                  <Card className="h-full bg-white/80 backdrop-blur-xl border-gray-200 hover:border-indigo-500/30 hover:shadow-lg transition-colors cursor-pointer">
+                    <CardContent className="p-6">
+                      <div className="flex items-start justify-between mb-4">
+                        <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-lg">
+                          <Layers className="h-5 w-5 text-indigo-500" />
+                        </div>
+                        <Badge className="bg-indigo-100 text-indigo-800 border-indigo-200">ARP Powered</Badge>
+                      </div>
+                      <h3 className="font-semibold text-gray-900 mb-2">ARP Shared Hub</h3>
+                      <p className="text-gray-500 text-sm">Leads, 15% VAT Quotes & Bookings</p>
                     </CardContent>
                   </Card>
                 </Link>

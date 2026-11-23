@@ -15,10 +15,11 @@ export async function GET(request: NextRequest) {
 
     const leads = await listLeads(caller.businessId, { status, originAppId });
     return NextResponse.json(withAttribution('leads', { leads }));
-  } catch (err: any) {
-    const status = err.status || 500;
+  } catch (err: unknown) {
+    const errorObj = err as { status?: number; message?: string };
+    const status = errorObj.status || 500;
     return NextResponse.json(
-      { error: err.message || 'Failed to list leads' },
+      { error: errorObj.message || 'Failed to list leads' },
       { status }
     );
   }
@@ -27,26 +28,27 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
-    const targetBusinessId = body.businessId;
-
-    if (!targetBusinessId) {
-      return NextResponse.json({ error: 'businessId is required.' }, { status: 400 });
-    }
 
     if (!body.customerName || !body.customerEmail) {
       return NextResponse.json({ error: 'customerName and customerEmail are required.' }, { status: 400 });
     }
 
-    // Public inquiry intake allowed; if auth header present, validate caller
+    let targetBusinessId = body.businessId && body.businessId !== 'self' ? body.businessId : undefined;
     let originAppId: ARPAppId = 'verifiedbizlink';
+
+    // Public inquiry intake allowed; if auth present, validate caller and resolve business
     try {
       const caller = await resolveARPCaller(request, targetBusinessId);
+      targetBusinessId = caller.businessId;
       originAppId = caller.appId;
     } catch (authErr) {
       if (authErr instanceof ARPTenantForbiddenError) {
         return NextResponse.json({ error: authErr.message }, { status: 403 });
       }
-      // Unauthenticated public form submission
+      // Unauthenticated public form submission requires an explicit targetBusinessId
+      if (!targetBusinessId) {
+        return NextResponse.json({ error: 'businessId is required for public inquiries.' }, { status: 400 });
+      }
       originAppId = (request.headers.get('x-arp-app-id') || 'verifiedbizlink').toLowerCase() as ARPAppId;
     }
 
@@ -65,10 +67,11 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(getAttributedLead(lead), { status: 201 });
-  } catch (err: any) {
-    const status = err.status || 500;
+  } catch (err: unknown) {
+    const errorObj = err as { status?: number; message?: string };
+    const status = errorObj.status || 500;
     return NextResponse.json(
-      { error: err.message || 'Failed to create lead' },
+      { error: errorObj.message || 'Failed to create lead' },
       { status }
     );
   }
