@@ -40,7 +40,7 @@ const navigation = [
   { name: "Explore", href: "/explore", icon: MapPin },
   { name: "Jobs", href: "/jobs", icon: Briefcase },
   { name: "My Business", href: "/business/dashboard", icon: Building2 },
-  { name: "ARP Shared Hub", href: "/business/ecosystem", icon: Layers },
+  { name: "Operations", href: "/business/operations", icon: Layers },
   { name: "Point of Sale (POS)", href: "/business/pos", icon: CreditCard },
   { name: "Ad Manager", href: "/business/ads", icon: Megaphone },
   { name: "Build Studio", href: "/business/studio", icon: Sparkles },

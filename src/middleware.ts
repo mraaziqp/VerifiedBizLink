@@ -76,6 +76,14 @@ const PUBLIC_PREFIXES = [
   // '/verify-email', which is a different flow with its own rules.
   '/verify/',
   '/api/verify/',
+  // A business's customers: the enquiry form, online booking, and the private
+  // links in quote and booking emails. Customers have no account; each route
+  // rate-limits, checks for bots, honours the business's on/off switches, and
+  // the links carry an unguessable token (only its hash is stored).
+  '/api/public/',
+  '/book/',
+  '/q/',
+  '/booking/',
   '/_next/',
   '/favicon',
 ];
@@ -106,6 +114,8 @@ const VERIFIED_ONLY_PREFIXES = [
   '/api/jobs',
   '/api/talent',
   '/api/applications',
+  // Business operations (leads, quotes, bookings) email customers in the business's name.
+  '/api/ops/',
 ];
 const MUTATING_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 

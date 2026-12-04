@@ -72,3 +72,14 @@ jobs:
           sparse-checkout: .github/scripts
       - name: Give this month's studio credit
         run: bash .github/scripts/run-cron.sh studio-credits "Build Studio credit" --check-errors
+
+  operations:
+    name: Business operations (booking reminders, quote expiry, follow-ups)
+    runs-on: ubuntu-latest
+    # Hourly: each reminder is claimed before it is sent, so overlapping runs never send twice.
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+      - name: Reminders, expiry and follow-up nudges
+        run: bash .github/scripts/run-cron.sh ops "Business operations" --check-errors

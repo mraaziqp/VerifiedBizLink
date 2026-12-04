@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ensurePerformanceIndexes } from '@/lib/db-indexes';
 import db from '@/lib/db';
+import { runPendingOpsMigrations } from '@/lib/ops/schema';
 
 // POST /api/setup/migrate — add new columns and tables safely (idempotent)
 export async function POST(request: NextRequest) {
@@ -351,117 +352,15 @@ export async function POST(request: NextRequest) {
     await db`ALTER TABLE businesses ADD COLUMN IF NOT EXISTS tier_granted_at TIMESTAMPTZ`;
     await db`ALTER TABLE businesses ADD COLUMN IF NOT EXISTS tier_grant_note TEXT`;
 
-    // --- v16: ARP Shared Business Capabilities (Leads, Quotes, Bookings, Events) ---
-    await db`
-      CREATE TABLE IF NOT EXISTS arp_leads (
-        id TEXT PRIMARY KEY,
-        business_id TEXT NOT NULL,
-        origin_app_id TEXT NOT NULL DEFAULT 'verifiedbizlink',
-        customer_name TEXT NOT NULL,
-        customer_email TEXT NOT NULL,
-        customer_phone TEXT,
-        source TEXT NOT NULL DEFAULT 'directory',
-        service_type TEXT,
-        description TEXT,
-        estimated_value_cents INTEGER DEFAULT 0,
-        currency TEXT NOT NULL DEFAULT 'ZAR',
-        status TEXT NOT NULL DEFAULT 'new',
-        assigned_staff_id TEXT,
-        custom_fields JSONB NOT NULL DEFAULT '{}'::jsonb,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-      CREATE INDEX IF NOT EXISTS idx_arp_leads_business ON arp_leads(business_id);
-      CREATE INDEX IF NOT EXISTS idx_arp_leads_status ON arp_leads(status);
-      CREATE INDEX IF NOT EXISTS idx_arp_leads_app ON arp_leads(origin_app_id);
-
-      CREATE TABLE IF NOT EXISTS arp_lead_notes (
-        id TEXT PRIMARY KEY,
-        lead_id TEXT NOT NULL REFERENCES arp_leads(id) ON DELETE CASCADE,
-        author_id TEXT NOT NULL,
-        author_name TEXT NOT NULL,
-        text TEXT NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-      CREATE INDEX IF NOT EXISTS idx_arp_lead_notes_lead ON arp_lead_notes(lead_id);
-
-      CREATE TABLE IF NOT EXISTS arp_quotes (
-        id TEXT PRIMARY KEY,
-        business_id TEXT NOT NULL,
-        origin_app_id TEXT NOT NULL DEFAULT 'verifiedbizlink',
-        lead_id TEXT,
-        quote_number TEXT NOT NULL,
-        client JSONB NOT NULL,
-        branding JSONB,
-        line_items JSONB NOT NULL,
-        subtotal_cents INTEGER NOT NULL,
-        vat_rate_percent NUMERIC NOT NULL DEFAULT 15.0,
-        vat_amount_cents INTEGER NOT NULL,
-        total_cents INTEGER NOT NULL,
-        currency TEXT NOT NULL DEFAULT 'ZAR',
-        milestones JSONB NOT NULL DEFAULT '[]'::jsonb,
-        notes TEXT,
-        terms TEXT,
-        status TEXT NOT NULL DEFAULT 'draft',
-        valid_until TIMESTAMPTZ NOT NULL,
-        accepted_at TIMESTAMPTZ,
-        converted_to_booking_id TEXT,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-      CREATE INDEX IF NOT EXISTS idx_arp_quotes_business ON arp_quotes(business_id);
-      CREATE INDEX IF NOT EXISTS idx_arp_quotes_status ON arp_quotes(status);
-      CREATE INDEX IF NOT EXISTS idx_arp_quotes_lead ON arp_quotes(lead_id);
-      CREATE INDEX IF NOT EXISTS idx_arp_quotes_number ON arp_quotes(quote_number);
-
-      CREATE TABLE IF NOT EXISTS arp_bookings (
-        id TEXT PRIMARY KEY,
-        business_id TEXT NOT NULL,
-        origin_app_id TEXT NOT NULL DEFAULT 'sharehub',
-        quote_id TEXT,
-        resource_id TEXT,
-        service_name TEXT NOT NULL,
-        customer_name TEXT NOT NULL,
-        customer_email TEXT NOT NULL,
-        customer_phone TEXT,
-        start_date TIMESTAMPTZ NOT NULL,
-        end_date TIMESTAMPTZ NOT NULL,
-        status TEXT NOT NULL DEFAULT 'confirmed',
-        dispute_status TEXT NOT NULL DEFAULT 'none',
-        verification_code TEXT NOT NULL,
-        handover_verified_at TIMESTAMPTZ,
-        handover_notes TEXT,
-        total_amount_cents INTEGER NOT NULL DEFAULT 0,
-        deposit_amount_cents INTEGER NOT NULL DEFAULT 0,
-        currency TEXT NOT NULL DEFAULT 'ZAR',
-        condition_logs JSONB NOT NULL DEFAULT '[]'::jsonb,
-        notes TEXT,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-      CREATE INDEX IF NOT EXISTS idx_arp_bookings_business ON arp_bookings(business_id);
-      CREATE INDEX IF NOT EXISTS idx_arp_bookings_dates ON arp_bookings(start_date, end_date);
-      CREATE INDEX IF NOT EXISTS idx_arp_bookings_status ON arp_bookings(status);
-      CREATE INDEX IF NOT EXISTS idx_arp_bookings_quote ON arp_bookings(quote_id);
-
-      CREATE TABLE IF NOT EXISTS arp_events (
-        id TEXT PRIMARY KEY,
-        event_type TEXT NOT NULL,
-        business_id TEXT NOT NULL,
-        origin_app_id TEXT NOT NULL,
-        entity_id TEXT NOT NULL,
-        payload JSONB NOT NULL DEFAULT '{}'::jsonb,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-      CREATE INDEX IF NOT EXISTS idx_arp_events_business ON arp_events(business_id);
-      CREATE INDEX IF NOT EXISTS idx_arp_events_type ON arp_events(event_type);
-      CREATE INDEX IF NOT EXISTS idx_arp_events_created ON arp_events(created_at DESC);
-    `;
+    // --- v16: Business Operations (leads, quotes, bookings, Jarvis tools) ---
+    // Versioned like the POS schema; also applied lazily on first use.
+    const opsApplied = await runPendingOpsMigrations();
 
     return NextResponse.json({
       success: true,
-      message: 'Migration v16 applied: ARP Shared Business Capabilities, Admin tier grants, certificates, banking details, and all system migrations configured.',
+      message: 'Migration v16 applied: Business Operations, admin tier grants, certificates, banking details, and all system migrations configured.',
       indexes,
+      opsApplied,
     });
   } catch (error) {
     console.error('Migration error:', error);

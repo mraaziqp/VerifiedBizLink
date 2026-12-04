@@ -68,10 +68,10 @@ const QUICK_ACTIONS = [
     textColor: 'text-emerald-400'
   },
   {
-    href: '/business/ecosystem',
+    href: '/business/operations',
     icon: Layers,
-    title: 'ARP Shared Hub',
-    description: 'Leads, 15% VAT Quotes & Bookings',
+    title: 'Operations',
+    description: 'Leads, quotes & bookings',
     iconBg: 'bg-indigo-500/10 border border-indigo-500/20',
     textColor: 'text-indigo-400'
   },
@@ -807,7 +807,7 @@ export default function BusinessDashboard() {
                   </Card>
                 </Link>
 
-                <Link href="/business/ecosystem">
+                <Link href="/business/operations">
                   <Card className="h-full bg-white/80 backdrop-blur-xl border-gray-200 hover:border-indigo-500/30 hover:shadow-lg transition-colors cursor-pointer">
                     <CardContent className="p-6">
                       <div className="flex items-start justify-between mb-4">
@@ -816,8 +816,8 @@ export default function BusinessDashboard() {
                         </div>
                         <Badge className="bg-indigo-100 text-indigo-800 border-indigo-200">ARP Powered</Badge>
                       </div>
-                      <h3 className="font-semibold text-gray-900 mb-2">ARP Shared Hub</h3>
-                      <p className="text-gray-500 text-sm">Leads, 15% VAT Quotes & Bookings</p>
+                      <h3 className="font-semibold text-gray-900 mb-2">Operations</h3>
+                      <p className="text-gray-500 text-sm">Leads, quotes & online bookings</p>
                     </CardContent>
                   </Card>
                 </Link>

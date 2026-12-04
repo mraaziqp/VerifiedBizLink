@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authoriseJarvis } from '@/lib/jarvis';
 import { JARVIS_ACTIONS, STATE_SECTIONS } from '@/lib/jarvis-data';
 import { CANONICAL_ORIGIN } from '@/lib/site-url';
+import { jarvisToolCatalogue } from '@/lib/ops/jarvis-tools';
 
 /** GET /api/jarvis/schema — what VerifiedBizLink is, what Jarvis can read here and every action he can take. */
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,20 @@ export async function GET(request: NextRequest) {
       },
       { method: 'GET', path: '/api/jarvis/events', description: 'Sign-ups, payments and studio changes since a moment, newest first.', query: 'since=<ms>&limit=<1-200>' },
       { method: 'POST', path: '/api/jarvis/action', description: 'Run one action, or a batch: { action, payload } or { actions: [...] }.' },
+      {
+        method: 'GET',
+        path: '/api/jarvis/tools',
+        description:
+          'Business operations (leads, quotes, bookings) for the businesses that let Jarvis in: which businesses and at what level (observe, assist, execute), and every tool. ?businessId=&requestId= shows where an approval request stands.',
+      },
+      {
+        method: 'POST',
+        path: '/api/jarvis/tools',
+        description:
+          '{ tool, businessId, args, idempotencyKey? } -> { status: "done", result } or 202 { status: "needs_approval", requestId, summary, reasons }: the business owner approves in VerifiedBizLink and Jarvis hears the outcome on its webhook. Jarvis cannot approve its own requests.',
+      },
     ],
+    operationsTools: jarvisToolCatalogue(),
     actions: Object.entries(JARVIS_ACTIONS).map(([name, action]) => ({ name, description: action.description, payload: action.payload })),
   });
 }
