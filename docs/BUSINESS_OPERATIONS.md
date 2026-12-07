@@ -97,7 +97,7 @@ The tools are:
 - `get_business_summary`, `search_leads`, `get_lead`;
 - `create_lead`, `update_lead`, `add_lead_note`, `schedule_followup`;
 - `create_quote`, `get_quote`, `send_quote`, `record_quote_decision`;
-- `check_availability`, `create_booking`, `reschedule_booking`, `cancel_booking`.
+- `list_services`, `list_bookings`, `check_availability`, `create_booking`, `reschedule_booking`, `cancel_booking`.
 
 `GET /api/jarvis/tools` lists them with their parameters and minimum level, and lists the businesses that have opted in. Jarvis is told about new enquiries, online bookings and customer decisions only for businesses that let it in.
 

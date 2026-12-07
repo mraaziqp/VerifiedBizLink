@@ -11,6 +11,7 @@ import * as bookings from './bookings';
 import { getSettings, listServices, listStaff, type JarvisLevel } from './settings';
 import { businessSummary } from './summary';
 import { rand } from './notify';
+import { formatLocal } from './time';
 
 /**
  * What Jarvis can do in a business's operations, and on what terms.
@@ -47,6 +48,8 @@ type AnyTool = ToolDef<ZodTypeAny>;
 const tool = <S extends ZodTypeAny>(def: ToolDef<S>): AnyTool => def as unknown as AnyTool;
 
 const id = z.string().uuid();
+/** A time as the person approving reads it: the business's own clock. */
+const localTime = async (ctx: OpsContext, at: string) => formatLocal(new Date(at), (await getSettings(ctx.businessId)).timezone);
 const unlessExecute = (reason: string) => (_: unknown, __: OpsContext, level: JarvisLevel) => (level === 'execute' ? [] : [reason]);
 
 export const JARVIS_TOOLS = {
@@ -164,6 +167,22 @@ export const JARVIS_TOOLS = {
     summarize: () => 'Check availability',
     run: async (ctx, a) => ({ ...(await bookings.availableSlots(ctx, a)), services: await listServices(ctx.businessId), staff: await listStaff(ctx.businessId) }),
   }),
+  list_services: tool({
+    description: 'The service catalogue: names, lengths and prices. Quote and book from these.',
+    params: '(none)',
+    level: 'observe',
+    input: z.object({}).strict(),
+    summarize: () => 'Read the services',
+    run: (ctx) => listServices(ctx.businessId),
+  }),
+  list_bookings: tool({
+    description: 'Find bookings by customer (name, email or phone), time range or status, earliest first. Gives the bookingId that moving or cancelling needs.',
+    params: 'customer?, from? (ISO), to? (ISO), status? (confirmed|cancelled|completed|no_show), staffUserId?, limit? (1-500)',
+    level: 'observe',
+    input: bookings.bookingListSchema,
+    summarize: () => 'Read bookings',
+    run: (ctx, a) => bookings.listBookings(ctx, a),
+  }),
   create_booking: tool({
     description: 'Book an open slot (from check_availability) for a customer or a lead. Emails the customer a confirmation.',
     params: 'serviceId, startsAt (ISO), staffUserId?, leadId? | customerName + customerEmail/customerPhone, quoteId?, notes?',
@@ -172,7 +191,8 @@ export const JARVIS_TOOLS = {
     confirm: unlessExecute('Books an appointment and emails the customer'),
     summarize: async (a, ctx) => {
       const service = a.serviceId ? (await listServices(ctx.businessId)).find((x) => x.id === a.serviceId)?.name : a.serviceName;
-      return `Book ${service ?? 'an appointment'} at ${a.startsAt}${a.customerName ? ` for ${a.customerName}` : a.leadId ? ` for lead ${a.leadId}` : ''}`;
+      const customer = a.customerName ?? (a.leadId ? (await leads.getLead(ctx, a.leadId)).customerName : null);
+      return `Book ${service ?? 'an appointment'} on ${await localTime(ctx, a.startsAt)}${customer ? ` for ${customer}` : ''}`;
     },
     run: (ctx, a) => bookings.createBooking(ctx, a),
   }),
@@ -184,7 +204,7 @@ export const JARVIS_TOOLS = {
     confirm: () => ['Moves a customer’s booking and emails them'],
     summarize: async (a, ctx) => {
       const b = await bookings.getBooking(ctx, a.bookingId);
-      return `Move ${b.customerName}’s ${b.serviceName} from ${b.startsAt} to ${a.startsAt}`;
+      return `Move ${b.customerName}’s ${b.serviceName} from ${await localTime(ctx, b.startsAt)} to ${await localTime(ctx, a.startsAt)}`;
     },
     run: (ctx, { bookingId, ...r }) => bookings.rescheduleBooking(ctx, bookingId, r),
   }),
@@ -196,7 +216,7 @@ export const JARVIS_TOOLS = {
     confirm: () => ['Cancels a customer’s booking'],
     summarize: async (a, ctx) => {
       const b = await bookings.getBooking(ctx, a.bookingId);
-      return `Cancel ${b.customerName}’s ${b.serviceName} at ${b.startsAt}${a.reason ? ` (${a.reason})` : ''}`;
+      return `Cancel ${b.customerName}’s ${b.serviceName} on ${await localTime(ctx, b.startsAt)}${a.reason ? ` (${a.reason})` : ''}`;
     },
     run: (ctx, a) => bookings.cancelBooking(ctx, a.bookingId, { reason: a.reason }),
   }),

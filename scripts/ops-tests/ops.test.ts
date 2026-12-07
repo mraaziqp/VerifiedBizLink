@@ -491,6 +491,9 @@ describe('Jarvis', () => {
     const slot = avail.json.result.slots[2];
     const args = { serviceId: svcCut, startsAt: slot.startsAt, customerName: 'Jarvis Booked', customerEmail: 'jb@example.com' };
     assert.equal((await tool('create_booking', A.businessId, args)).json.status, 'needs_approval');
+    const forLead = (await tool('create_lead', A.businessId, { customerName: 'Lead Booker', customerPhone: '0820000009' })).json.result;
+    const asked = await tool('create_booking', A.businessId, { serviceId: svcCut, startsAt: slot.startsAt, leadId: forLead.id });
+    assert.match(asked.json.summary, /^Book Haircut on .*09:00 for Lead Booker$/, 'the approver reads a name and local time');
     await call(R.settings.PATCH, 'PATCH', '/api/ops/settings', { user: A.owner, body: { jarvisLevel: 'execute' } });
     const k = key('jb');
     const booked = await tool('create_booking', A.businessId, args, k);
@@ -500,6 +503,10 @@ describe('Jarvis', () => {
     assert.equal(replay.json.result.booking.id, booked.json.result.booking.id);
     const offGrid = await tool('create_booking', A.businessId, { ...args, startsAt: at(day, '07:00') });
     assert.equal(offGrid.status, 409, 'Jarvis only takes open slots');
+    const found = await tool('list_bookings', A.businessId, { customer: 'jarvis booked', status: 'confirmed' });
+    assert.deepEqual(found.json.result.map((b: any) => b.id), [booked.json.result.booking.id], found.text);
+    assert.ok((await tool('list_services', A.businessId)).json.result.some((x: any) => x.id === svcCut && x.priceCents === 25000));
+    assert.equal((await tool('list_bookings', B.businessId)).status, 403, 'never a business that did not opt in');
     const cancel = await tool('cancel_booking', A.businessId, { bookingId: booked.json.result.booking.id });
     assert.equal(cancel.json.status, 'needs_approval');
     const reqs = await call(R.jreqs.GET, 'GET', '/api/ops/jarvis-requests', { user: A.owner, query: { status: 'pending' } });
